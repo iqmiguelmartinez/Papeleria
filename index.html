@@ -1321,14 +1321,21 @@
             d.textContent = '⚠️ ' + msg + '  (toca para cerrar)';
             d.onclick = () => d.remove(); document.body.appendChild(d); setTimeout(() => d.remove(), 20000);
         }
+        // Tiempo máximo de espera por petición: sin esto, con mala señal la tablet podía quedarse esperando 1-2 minutos
+        const ESPERA_POST_MS = 25000, ESPERA_GET_MS = 30000;
+        async function fetchConEspera(url, opts, ms) {
+            const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            const t = ctl ? setTimeout(() => ctl.abort(), ms) : null;
+            try { const r = await fetch(url, ctl ? Object.assign({}, opts, { signal: ctl.signal }) : opts); return await r.json(); }
+            catch (e) { if (e && e.name === 'AbortError') { const e2 = new Error('El servidor tardó demasiado en responder'); e2.code = 'tiempo'; throw e2; } throw e; }
+            finally { if (t) clearTimeout(t); }
+        }
         async function apiPost(data) {
-            const r = await fetch(URL_APPS_SCRIPT, { method: 'POST', body: JSON.stringify(data) });
-            return await r.json();
+            return await fetchConEspera(URL_APPS_SCRIPT, { method: 'POST', body: JSON.stringify(data) }, ESPERA_POST_MS);
         }
         // Reemplaza a fetch(URL + "?action=...") y devuelve algo con .json() igual que antes
         async function apiFetch(action, sinRelogin, _reintento) {
-            const r = await fetch(URL_APPS_SCRIPT + '?action=' + action + '&token=' + encodeURIComponent(tokenSesion) + '&_=' + Date.now());
-            const d = await r.json();
+            const d = await fetchConEspera(URL_APPS_SCRIPT + '?action=' + action + '&token=' + encodeURIComponent(tokenSesion) + '&_=' + Date.now(), undefined, ESPERA_GET_MS);
             if (d && !Array.isArray(d) && d.status === 'error') {
                 if (d.code === 'sesion' && !sinRelogin && !_reintento) { if (await reautenticar()) return apiFetch(action, false, true); }
                 const err = new Error(d.error || 'Error del servidor'); err.code = d.code; throw err;
@@ -4158,8 +4165,13 @@ function procesarMetricasAnalisis(vts, inv, invs) {
         const OPS_CON_ID = ['venta', 'ventaPasada', 'surtirLote', 'corte', 'retiro', 'movimientoCaja', 'abonoCredito', 'nuevoProducto', 'nuevaInversion'];
         const _opsPendientes = {};
         function nuevoIdOp() { try { if (crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {} return 'op' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
-        async function enviarDatosAGoogleSheets(data, _reintento) {
+        async function enviarDatosAGoogleSheets(data, _reintento, _reauth) {
             if (URL_APPS_SCRIPT.includes("TU_URL")) return { status: 'success' };
+            // Sin red en el equipo: se avisa al instante (en vez de esperar minutos) y no se manda nada; lo que se iba a guardar sigue en pantalla
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+                mostrarAlertaServidor('Sin conexión a Internet: NO se guardó (' + data.tipo + '). Revisa el Wi-Fi de este equipo y vuelve a intentarlo.');
+                return { status: 'error', code: 'offline', error: 'Sin conexión a Internet' };
+            }
             data.token = tokenSesion;
             let conId = OPS_CON_ID.indexOf(data.tipo) >= 0;
             if (conId && !data.idOp) {
@@ -4172,12 +4184,12 @@ function procesarMetricasAnalisis(vts, inv, invs) {
             try { res = await apiPost(data); }
             catch (e) {
                 // Sin respuesta: puede que el servidor SÍ la haya guardado. Se reintenta una vez con el mismo idOp (no se duplica)
-                if (conId && !_reintento) { await new Promise(r => setTimeout(r, 1500)); return enviarDatosAGoogleSheets(data, true); }
+                if (conId && !_reintento) { await new Promise(r => setTimeout(r, 1500)); return enviarDatosAGoogleSheets(data, true, _reauth); }
                 mostrarAlertaServidor(conId ? 'No se pudo confirmar que el servidor guardó la operación (' + data.tipo + '). Vuelve a pulsar el mismo botón: el sistema evita que se duplique.' : 'No se pudo confirmar que el servidor guardó la operación (' + data.tipo + '). Revisa tu conexión y pulsa Sincronizar para verificar.');
                 return { status: 'unknown' };
             }
             if (res && res.status === 'success') { if (conId) delete _opsPendientes[data.tipo]; return res; }
-            if (res && res.code === 'sesion' && !_reintento) { if (await reautenticar()) return enviarDatosAGoogleSheets(data, true); }
+            if (res && res.code === 'sesion' && !_reauth) { if (await reautenticar()) return enviarDatosAGoogleSheets(data, _reintento, true); }   // pide iniciar sesión aunque este envío ya sea un reintento por mala señal
             if (conId && res && res.status === 'error') delete _opsPendientes[data.tipo];   // el servidor rechazó: no se guardó nada, el siguiente intento es nuevo
             if (!(res && res.code === 'pass')) mostrarAlertaServidor('NO se guardó (' + data.tipo + '): ' + ((res && res.error) || 'error desconocido'));
             return res || { status: 'error' };
