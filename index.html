@@ -1407,18 +1407,23 @@
         let cortesRealizados = [];
         // Cortes de HOY leídos de la hoja Cortes (para quien tiene Análisis): sobreviven a recargar la página, a otro dispositivo y a cortes hechos por otra persona
         let cortesDia = null, cortesDiaTs = 0, cortesDiaCargando = false;
-        function cortesDelDia() { return (tienePermisoAnalisis && cortesDia) ? cortesDia : cortesRealizados; }
+        let cortesDiaIntento = 0;
+        // Se filtra por la fecha de HOY cada vez que se dibuja: si la pantalla se queda abierta de un día a otro, los cortes de ayer dejan de contarse solos
+        function cortesDelDia() {
+            if (!(tienePermisoAnalisis && cortesDia)) return cortesRealizados;
+            let hoy = calKey(new Date());
+            return cortesDia.filter(c => c._d && calKey(c._d) === hoy);
+        }
         async function cargarCortesDia(forzar) {
             if (!tienePermisoAnalisis || cortesDiaCargando) return;
             if (!forzar && cortesDia && Date.now() - cortesDiaTs < 20000) return;
-            cortesDiaCargando = true;
+            cortesDiaCargando = true; cortesDiaIntento = Date.now();
             try {
                 let r = await apiFetch('getCortesHistorico', true), lista = await r.json();
                 if (!Array.isArray(lista)) return;
-                let hoy = calKey(new Date());
-                cortesDia = lista.map(c => ({ d: new Date(c.fecha), c })).filter(x => !isNaN(x.d.getTime()) && calKey(x.d) === hoy)
+                cortesDia = lista.map(c => ({ d: new Date(c.fecha), c })).filter(x => !isNaN(x.d.getTime()))
                     .sort((a, b) => a.d - b.d)
-                    .map(x => ({ hora: x.d.toLocaleTimeString(), totalVentas: parseFloat(x.c.ventas) || 0, totalRetiros: parseFloat(x.c.retiros) || 0, efectivoNeto: parseFloat(x.c.neto) || 0, articulos: x.c.articulos || [], fiado: x.c.fiado || 0, cobros: x.c.cobros || 0 }));
+                    .map(x => ({ _d: x.d, hora: x.d.toLocaleTimeString(), totalVentas: parseFloat(x.c.ventas) || 0, totalRetiros: parseFloat(x.c.retiros) || 0, efectivoNeto: parseFloat(x.c.neto) || 0, articulos: x.c.articulos || [], fiado: x.c.fiado || 0, cobros: x.c.cobros || 0 }));
                 cortesDiaTs = Date.now();
                 if (tabActual === 'corte') renderCorte();
             } catch (e) { /* sin red: se queda con lo que había */ }
@@ -2473,6 +2478,7 @@
         function renderCorte() {
             let { tV, tR, tF, tC, neto } = resumenTurno();
             document.getElementById('corte-total-ventas').innerText=`$${formatMiles(tV)}`; document.getElementById('corte-total-retiros').innerText=`$${formatMiles(tR)}`; document.getElementById('corte-efectivo-neto').innerText=`$${formatMiles(neto)}`;
+            if (tienePermisoAnalisis && !cortesDiaCargando && Date.now() - cortesDiaIntento > 60000) cargarCortesDia();   // si la pantalla lleva rato abierta, se vuelven a leer los cortes
             let cd = document.getElementById('corte-dia-seccion');
             if (cd) {
                 cd.classList.toggle('hidden', !tienePermisoAnalisis);
@@ -2612,7 +2618,7 @@
             });
             
             cortesRealizados.push({hora: new Date().toLocaleTimeString(), totalVentas: tV, totalRetiros: tR, efectivoNeto: neto, promedioVenta: promVenta, articulos: articulosVendidos, fiado: tF, cobros: tC});
-            if (cortesDia) cortesDia.push(cortesRealizados[cortesRealizados.length - 1]);   // evita que el total del día baje un instante mientras se vuelve a leer la hoja
+            if (cortesDia) cortesDia.push(Object.assign({ _d: new Date() }, cortesRealizados[cortesRealizados.length - 1]));   // evita que el total del día baje un instante mientras se vuelve a leer la hoja
             ventasActivas = []; 
             retirosActivos = []; 
             abonosActivos = []; 
