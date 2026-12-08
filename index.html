@@ -149,6 +149,12 @@
         .mascota img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: 50% 0; transform: scale(1.7); transform-origin: 50% 13%; }
         .mascota:hover { transform: rotate(-7deg) scale(1.1); } .mascota:active { transform: scale(.94); }
         @media (min-width: 768px) { .mascota { width: 58px; height: 58px; } }
+        /* Celular: el encabezado ocupa menos y se esconde al bajar por una pantalla (reaparece al subir) para dejar ver las tablas */
+        @media (max-width: 767px) {
+            #app-header { transition: max-height .25s ease, margin .25s ease, opacity .2s ease, border-width .25s ease; max-height: 140px; overflow: hidden; }
+            #app-header.hdr-oculto { max-height: 0; margin: 0; opacity: 0; border-width: 0; pointer-events: none; }
+            #app-header .kicker, #app-header .hdr-plane { display: none; }
+        }
         .mascota .punto { position: absolute; right: 1px; bottom: 2px; width: 12px; height: 12px; border-radius: 9999px; background: #22c55e; border: 2px solid #fff; }
         html.dark .mascota .punto { border-color: #111827; }
         .kicker { font-size: 9px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #5b82c9; line-height: 1; margin-bottom: 2px; }
@@ -454,11 +460,11 @@
         </div>
 
         <!-- SECCIÓN: INVERSIONES Y CRÉDITOS -->
-        <div id="tab-inversion" class="hidden flex flex-col flex-1 min-h-0 bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-200 overflow-y-auto">
-            <div class="flex flex-col md:flex-row justify-between items-center gap-4 mb-6 shrink-0">
+        <div id="tab-inversion" class="hidden flex flex-col flex-1 min-h-0 bg-white dark:bg-gray-800 p-3 md:p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-200 overflow-y-auto">
+            <div class="flex flex-col md:flex-row justify-between md:items-center gap-2 md:gap-4 mb-3 md:mb-6 shrink-0">
                 <div>
-                    <h2 class="text-xl font-bold text-gray-800 dark:text-white">💼 Gestión de Gastos y Créditos</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Registra gastos y cambia el estado de pago.</p>
+                    <h2 class="text-lg md:text-xl font-bold text-gray-800 dark:text-white">💼 Gestión de Gastos y Créditos</h2>
+                    <p class="hidden md:block text-xs text-gray-500 dark:text-gray-400">Registra gastos y cambia el estado de pago.</p>
                 </div>
                 <div class="flex flex-wrap gap-2 justify-center">
                     <button id="btn-guardar-cats" onclick="guardarCategoriasAuto()" class="hidden bg-amber-100 hover:bg-amber-200 text-amber-800 px-4 py-2 rounded-lg text-sm font-medium transition cursor-pointer" title="Escribe en la hoja la categoría que el sistema sugiere para los gastos que aún no la tienen">🏷️ Guardar categorías sugeridas</button>
@@ -467,26 +473,26 @@
                     </button>
                 </div>
             </div>
-            <div id="inv-resumen-cat" class="flex flex-wrap gap-2 mb-4 shrink-0 text-xs"></div>
+            <div id="inv-resumen-cat" class="flex flex-wrap gap-2 mb-3 md:mb-4 shrink-0 text-xs"></div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6 shrink-0">
-                <div class="bg-amber-50 dark:bg-amber-950/40 p-4 rounded-xl border border-amber-100 dark:border-amber-900/50 flex justify-between items-center">
+            <div class="grid grid-cols-2 gap-2 md:gap-4 mb-3 md:mb-6 shrink-0">
+                <div class="bg-amber-50 dark:bg-amber-950/40 p-2.5 md:p-4 rounded-xl border border-amber-100 dark:border-amber-900/50 flex justify-between items-center">
                     <div>
                         <p class="text-xs text-amber-600 dark:text-amber-400 font-medium">Total en Créditos (Por Pagar - "No")</p>
-                        <p id="inv-total-credito" class="text-2xl font-bold text-amber-800 dark:text-amber-200">$0.00</p>
+                        <p id="inv-total-credito" class="text-lg md:text-2xl font-bold text-amber-800 dark:text-amber-200">$0.00</p>
                     </div>
-                    <span class="text-3xl">⏳</span>
+                    <span class="hidden md:inline text-3xl">⏳</span>
                 </div>
-                <div class="bg-emerald-50 dark:bg-emerald-950/40 p-4 rounded-xl border border-emerald-100 dark:border-emerald-900/50 flex justify-between items-center">
+                <div class="bg-emerald-50 dark:bg-emerald-950/40 p-2.5 md:p-4 rounded-xl border border-emerald-100 dark:border-emerald-900/50 flex justify-between items-center">
                     <div>
                         <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Total Inversión Liquidada ("Sí")</p>
-                        <p id="inv-total-pagado" class="text-2xl font-bold text-emerald-800 dark:text-emerald-200">$0.00</p>
+                        <p id="inv-total-pagado" class="text-lg md:text-2xl font-bold text-emerald-800 dark:text-emerald-200">$0.00</p>
                     </div>
-                    <span class="text-3xl">✅</span>
+                    <span class="hidden md:inline text-3xl">✅</span>
                 </div>
             </div>
 
-            <div class="overflow-x-auto overflow-y-auto border dark:border-gray-700 rounded-xl flex-1 min-h-0">
+            <div class="overflow-x-auto overflow-y-auto border dark:border-gray-700 rounded-xl flex-1 min-h-[24rem] md:min-h-0">
                 <table class="w-full text-left border-collapse relative">
                     <thead class="sticky top-0 bg-gray-50 dark:bg-gray-700 z-10 shadow-sm">
                         <tr class="text-gray-600 dark:text-gray-300 text-xs uppercase border-b dark:border-gray-600">
@@ -691,11 +697,11 @@
         </div>
 
         <!-- SECCIÓN: MÁRGENES Y COSTOS -->
-        <div id="tab-margenes" class="hidden flex flex-col flex-1 min-h-0 bg-white dark:bg-gray-800 p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-200 overflow-y-auto">
+        <div id="tab-margenes" class="hidden flex flex-col flex-1 min-h-0 bg-white dark:bg-gray-800 p-3 md:p-4 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 transition-colors duration-200 overflow-y-auto">
             <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-3 shrink-0">
                 <div>
-                    <h2 class="text-xl font-bold text-gray-800 dark:text-white">💹 Márgenes y costos</h2>
-                    <p class="text-xs text-gray-500 dark:text-gray-400">Cada venta se valúa con el costo que tenía ese día. Toca un producto para ver cómo han cambiado su precio, su costo y su margen.</p>
+                    <h2 class="text-lg md:text-xl font-bold text-gray-800 dark:text-white">💹 Márgenes y costos</h2>
+                    <p class="hidden md:block text-xs text-gray-500 dark:text-gray-400">Cada venta se valúa con el costo que tenía ese día. Toca un producto para ver cómo han cambiado su precio, su costo y su margen.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2 text-xs">
                     <label class="flex items-center gap-1 text-gray-600 dark:text-gray-300">Periodo
@@ -706,13 +712,13 @@
                     <button onclick="mgReconstruir()" title="Busca en el log cambios de precio y costo anteriores y los agrega al historial" class="bg-gray-100 hover:bg-gray-200 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200 px-3 py-1.5 rounded-lg font-medium cursor-pointer">📜 Recuperar historial del log</button>
                 </div>
             </div>
-            <div id="mg-cards" class="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3 shrink-0"></div>
+            <div id="mg-cards" class="grid grid-cols-2 md:grid-cols-5 gap-1.5 md:gap-2 mb-2 md:mb-3 shrink-0"></div>
             <div class="flex flex-wrap items-center gap-2 mb-2 shrink-0">
                 <input id="mg-buscar" type="text" oninput="mgRender()" placeholder="Buscar producto o código..." class="flex-1 min-w-[180px] px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg text-sm bg-white dark:bg-gray-700 dark:text-white">
                 <div id="mg-filtros" class="flex flex-wrap gap-1 text-[11px]"></div>
             </div>
             <p id="mg-estado" class="text-[11px] text-gray-400 mb-2 shrink-0"></p>
-            <div class="overflow-x-auto border dark:border-gray-700 rounded-lg">
+            <div class="overflow-x-auto border dark:border-gray-700 rounded-lg min-h-[20rem] md:min-h-0">
                 <table class="w-full text-left border-collapse text-xs">
                     <thead id="mg-thead" class="bg-gray-50 dark:bg-gray-700 text-gray-600 dark:text-gray-300 uppercase text-[10px]"></thead>
                     <tbody id="mg-tbody" class="divide-y divide-gray-100 dark:divide-gray-700/60"></tbody>
@@ -1620,6 +1626,7 @@
             if(tab === 'ventasPasadas') renderVentasPasadas();
             if(tab === 'inversion' || tab === 'analisis') cargarDatosAnalisis({ auto: true });
             if(tab === 'retiros') renderRetiros();
+            if (window.mostrarEncabezadoMovil) mostrarEncabezadoMovil();
             if(tab === 'corte') { renderCorte(); cargarCortesDia(); }
             if ((tab === 'corte' || tab === 'retiros') && !_retEnCurso && Date.now() - _turnoTs > 15000) refrescarTurno().then(ok => { if (ok) { if (tabActual === 'corte') renderCorte(); renderRetiros(); } });
             if(tab === 'creditos') { renderCreditos(); cargarCreditos(); }
@@ -4403,6 +4410,23 @@ function procesarMetricasAnalisis(vts, inv, invs) {
             });
         }
         try { inicializarFiltrosTablas(); } catch (e) { console.error('Filtros y orden de tablas:', e); }
+
+        // Celular: al bajar en una pestaña se esconde el encabezado; al subir (o llegar arriba) vuelve a verse
+        (function () {
+            const mq = window.matchMedia('(max-width: 767px)'); let ult = new WeakMap();
+            const hdr = () => document.getElementById('app-header');
+            document.addEventListener('scroll', e => {
+                const el = e.target, h = hdr();
+                if (!h || !mq.matches || !el || !el.id || el.id.indexOf('tab-') !== 0) return;
+                const y = el.scrollTop, p = ult.has(el) ? ult.get(el) : 0, d = y - p;
+                if (y <= 8) h.classList.remove('hdr-oculto');
+                else if (d > 12 && y > 60) { h.classList.add('hdr-oculto'); ult.set(el, y); return; }
+                else if (d < -12) h.classList.remove('hdr-oculto');
+                else return;
+                ult.set(el, y);
+            }, true);
+            window.mostrarEncabezadoMovil = () => { const h = hdr(); if (h) h.classList.remove('hdr-oculto'); };
+        })();
 
         verificarSesion();
         // Activar el Service Worker para instalación de PWA
