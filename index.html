@@ -239,6 +239,7 @@
                 <div class="flex gap-1.5 md:gap-2 items-center shrink-0">
                     <div class="hdr-reloj hidden lg:block"><div class="hora" id="hdr-hora">--:--</div><div class="fecha" id="hdr-fecha"></div></div>
                     <button onclick="toggleTheme()" title="Cambiar tema" class="w-9 h-9 grid place-items-center bg-white/70 dark:bg-gray-700/80 hover:bg-white dark:hover:bg-gray-600 border border-gray-200/70 dark:border-gray-600 rounded-xl transition cursor-pointer"><span id="icono-tema">🌙</span></button>
+                    <button onclick="diagnosticoConexion()" title="Diagnóstico de conexión" class="w-9 h-9 grid place-items-center bg-white/70 dark:bg-gray-700/80 hover:bg-white dark:hover:bg-gray-600 border border-gray-200/70 dark:border-gray-600 rounded-xl transition cursor-pointer"><span>📶</span></button>
                     <button onclick="sincronizarDatos()" title="Sincronizar datos" class="h-9 px-2.5 md:px-3.5 flex items-center gap-1.5 bg-gradient-to-br from-emerald-500 to-emerald-700 hover:from-emerald-600 hover:to-emerald-800 text-white rounded-xl text-xs font-semibold shadow-sm transition cursor-pointer"><span>🔄</span><span class="hidden md:inline">Sincronizar</span></button>
                     <button onclick="cerrarSesion()" title="Cerrar sesión" class="hidden md:flex h-9 px-3 items-center gap-1.5 bg-red-50 dark:bg-red-950/50 hover:bg-red-100 dark:hover:bg-red-900 text-red-600 dark:text-red-300 rounded-xl text-xs font-semibold transition cursor-pointer">🚪 Salir</button>
                 </div>
@@ -1354,7 +1355,8 @@
         }
         async function pedirLogin() {
             while (true) {
-                const { value: fV } = await Swal.fire({ title: '🔐 Iniciar Sesión', html: '<input id="sw-user" class="swal2-input" placeholder="Usuario"><input id="sw-pass" type="password" class="swal2-input" placeholder="Contraseña">', focusConfirm: false, allowOutsideClick: false, allowEscapeKey: false, preConfirm: () => ({ usuario: document.getElementById('sw-user').value.trim(), password: document.getElementById('sw-pass').value.trim() }) });
+                while (window._dgAbierto) await new Promise(r => setTimeout(r, 300));
+                const { value: fV } = await Swal.fire({ title: '🔐 Iniciar Sesión', html: '<input id="sw-user" class="swal2-input" placeholder="Usuario"><input id="sw-pass" type="password" class="swal2-input" placeholder="Contraseña">', focusConfirm: false, allowOutsideClick: false, allowEscapeKey: false, footer: '<a href="#" onclick="diagnosticoConexion();return false;" style="font-size:13px">📶 Diagnóstico de conexión</a>', preConfirm: () => ({ usuario: document.getElementById('sw-user').value.trim(), password: document.getElementById('sw-pass').value.trim() }) });
                 if (!fV || !fV.usuario) continue;
                 Swal.fire({ title: 'Verificando...', allowOutsideClick: false, didOpen: () => Swal.showLoading() });
                 try {
@@ -1367,8 +1369,65 @@
                         return true;
                     }
                     await Swal.fire('Error', d.error || 'Datos incorrectos', 'error');
-                } catch (e) { await Swal.fire('Sin conexión', 'No se pudo contactar al servidor. Revisa tu internet e inténtalo de nuevo.', 'error'); }
+                } catch (e) { await Swal.fire({ title: 'Sin conexión', text: 'No se pudo contactar al servidor. Revisa tu internet e inténtalo de nuevo.', icon: 'error', footer: '<a href="#" onclick="diagnosticoConexion();return false;" style="font-size:13px">📶 Diagnóstico de conexión</a>' }); }
             }
+        }
+
+
+        // ==========================================
+        // DIAGNÓSTICO DE CONEXIÓN (botón 📶): mide cuánto tarda Internet y el servidor del POS desde ESTE equipo
+        // No necesita sesión ni escribe nada: usa llamadas que el servidor contesta con "sesión no válida".
+        // ==========================================
+        async function _dgProbar(fn, ms) {
+            const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null, t0 = performance.now();
+            const t = ctl ? setTimeout(() => ctl.abort(), ms) : null;
+            try { const r = await fn(ctl ? ctl.signal : undefined); return { ok: true, ms: Math.round(performance.now() - t0), r }; }
+            catch (e) { return { ok: false, ms: Math.round(performance.now() - t0), err: (e && e.name === 'AbortError') ? 'sin respuesta en ' + Math.round(ms / 1000) + ' s' : ((e && e.message) || String(e)) }; }
+            finally { if (t) clearTimeout(t); }
+        }
+        async function diagnosticoConexion() {
+            if (window._dgAbierto) return;
+            window._dgAbierto = true;
+            try {
+                while (true) {
+                    Swal.fire({ title: '📶 Probando conexión...', html: '<div style="font-size:13px">Espera unos segundos, no cierres esta ventana.</div>', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false, didOpen: () => Swal.showLoading() });
+                    const nav = navigator.connection || navigator.mozConnection || navigator.webkitConnection || {};
+                    const web = await _dgProbar(s => fetch('https://www.gstatic.com/generate_204', { mode: 'no-cors', cache: 'no-store', signal: s }), 10000);
+                    const gets = [], posts = [];
+                    for (let i = 0; i < 3; i++) gets.push(await _dgProbar(async s => { const r = await fetch(URL_APPS_SCRIPT + '?action=validarSesion&token=diagnostico&_=' + Date.now(), { cache: 'no-store', signal: s }); const d = await r.json(); if (!d || d.code !== 'sesion') throw new Error('respuesta inesperada'); return d; }, 20000));
+                    for (let i = 0; i < 2; i++) posts.push(await _dgProbar(async s => { const r = await fetch(URL_APPS_SCRIPT, { method: 'POST', body: JSON.stringify({ tipo: 'diagnostico' }), signal: s }); const d = await r.json(); if (!d || d.code !== 'sesion') throw new Error('respuesta inesperada'); return d; }, 20000));
+                    const srv = gets.concat(posts), okSrv = srv.filter(x => x.ok), tms = okSrv.map(x => x.ms);
+                    const prom = tms.length ? Math.round(tms.reduce((a, b) => a + b, 0) / tms.length) : 0, max = tms.length ? Math.max.apply(null, tms) : 0;
+                    let nivel, veredicto, consejo;
+                    if (navigator.onLine === false) { nivel = '🔴'; veredicto = 'El equipo dice que NO tiene Wi-Fi ni datos.'; consejo = 'Conecta la tablet al Wi-Fi del local (no al de clientes) y repite la prueba.'; }
+                    else if (!web.ok && !okSrv.length) { nivel = '🔴'; veredicto = 'No hay salida a Internet desde este equipo.'; consejo = 'Revisa que el Wi-Fi tenga Internet (abre otra página) y que la tablet no esté en una red con portal de acceso.'; }
+                    else if (!okSrv.length) { nivel = '🔴'; veredicto = 'Hay Internet pero NO llega al servidor del POS.'; consejo = 'Suele ser la red: filtro del hotspot o del router (script.google.com y script.googleusercontent.com deben estar permitidos) o DNS. Prueba con los datos móviles: si ahí funciona, el problema es la red del local.'; }
+                    else if (okSrv.length < srv.length) { nivel = '🟠'; veredicto = 'Conexión INESTABLE: ' + (srv.length - okSrv.length) + ' de ' + srv.length + ' pruebas fallaron.'; consejo = 'Acércate al punto de acceso, reconecta el Wi-Fi y apaga el ahorro de batería. Si sigue igual, es la red o la señal.'; }
+                    else if (prom > 6000) { nivel = '🔴'; veredicto = 'Conexión MUY LENTA (promedio ' + (prom / 1000).toFixed(1) + ' s).'; consejo = 'Las ventas pueden tardar o marcar error. Revisa la señal del Wi-Fi y si hay equipos descargando en la misma red.'; }
+                    else if (prom > 2500) { nivel = '🟠'; veredicto = 'Conexión algo lenta (promedio ' + (prom / 1000).toFixed(1) + ' s).'; consejo = 'Funciona, pero conviene revisar señal y carga de la red. Una computadora del local tarda normalmente menos de 2 s.'; }
+                    else { nivel = '🟢'; veredicto = 'Conexión buena (promedio ' + (prom / 1000).toFixed(1) + ' s).'; consejo = 'Si aun así falla una venta, repite la prueba justo cuando ocurra.'; }
+                    const fila = (n, x) => '<tr><td style="padding:2px 6px">' + n + '</td><td style="padding:2px 6px;text-align:right">' + (x.ok ? x.ms + ' ms' : '—') + '</td><td style="padding:2px 6px">' + (x.ok ? '✅' : '❌ ' + String(x.err).replace(/[<>&]/g, '')) + '</td></tr>';
+                    const ua = navigator.userAgent || '', mA = ua.match(/Android [\d.]+/), mC = ua.match(/(Chrome|Firefox|SamsungBrowser)\/[\d.]+/);
+                    const info = [
+                        'Hora del equipo: ' + new Date().toLocaleString('es-MX') + ' (' + (Intl.DateTimeFormat().resolvedOptions().timeZone || '?') + ')',
+                        'Estado del navegador: ' + (navigator.onLine === false ? 'sin conexión' : 'en línea'),
+                        'Red detectada: ' + (nav.effectiveType ? nav.effectiveType + (nav.downlink ? ', ~' + nav.downlink + ' Mbps' : '') + (nav.rtt ? ', rtt ' + nav.rtt + ' ms' : '') + (nav.saveData ? ', ahorro de datos ACTIVO' : '') : 'no disponible en este navegador'),
+                        'Equipo: ' + (mA ? mA[0] : 'sistema ?') + ' · ' + (mC ? mC[0] : 'navegador ?') + ' · ' + screen.width + 'x' + screen.height,
+                        'Sistema: Pixel y Papel v3.1.0' + (typeof usuarioActual !== 'undefined' && usuarioActual ? ' · ' + usuarioActual : '')
+                    ];
+                    const html = '<div style="text-align:left;font-size:13px">'
+                        + '<div style="font-size:15px;font-weight:700;margin-bottom:4px">' + nivel + ' ' + veredicto + '</div>'
+                        + '<div style="margin-bottom:8px">' + consejo + '</div>'
+                        + '<table style="width:100%;border-collapse:collapse;font-size:12px">'
+                        + fila('Internet (Google)', web) + gets.map((x, i) => fila('Servidor POS · leer ' + (i + 1), x)).join('') + posts.map((x, i) => fila('Servidor POS · guardar ' + (i + 1), x)).join('')
+                        + '</table>'
+                        + (tms.length ? '<div style="margin-top:4px;font-size:12px">Servidor: mínimo ' + Math.min.apply(null, tms) + ' ms · promedio ' + prom + ' ms · máximo ' + max + ' ms</div>' : '')
+                        + '<div style="margin-top:8px;font-size:11px;opacity:.75;line-height:1.5">' + info.join('<br>') + '</div>'
+                        + '<div style="margin-top:6px;font-size:11px;opacity:.75">Tómale captura a esta pantalla y mándala.</div></div>';
+                    const r = await Swal.fire({ title: '📶 Diagnóstico de conexión', html, width: 520, showConfirmButton: true, confirmButtonText: 'Cerrar', showDenyButton: true, denyButtonText: 'Repetir prueba', allowOutsideClick: false });
+                    if (!r.isDenied) break;
+                }
+            } finally { window._dgAbierto = false; }
         }
 
         // ==========================================
